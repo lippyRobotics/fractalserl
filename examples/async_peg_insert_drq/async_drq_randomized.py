@@ -42,6 +42,7 @@ from franka_env.envs.wrappers import (
 import franka_env
 import symm_insertion
 import rotation_insertion
+import get_modification_indices
 
 FLAGS = flags.FLAGS
 
@@ -233,25 +234,27 @@ def actor(agent: DrQAgent, data_store, env, sampling_rng, image_keys, y_obs_idx)
             invert_state_indices_y = np.array([1, 4, 8, 9, 11, 12, 13, 17, 18], dtype=np.int32)
             invert_action_indices_x = np.array([1, 3, 5], dtype=np.int32)
             invert_action_indices_y = np.array([0, 4, 5], dtype=np.int32)
-            # pending_flipped_x.append(
-            #     symm_insertion.reflect_transitions(transition, image_keys, invert_state_indices_x, invert_action_indices_x)
-            # )
-            rotated_transition = rotation_insertion.rotate_transitions(transition, (np.pi), previous_rotated_transition)
-            previous_rotated_transition = rotated_transition
-            pending_rotated.append(
-                rotated_transition
+            x_reflection_state_indices = env.modification_indices['x_reflection_state_indices']
+            x_reflection_action_indices = env.modification_indices['x_reflection_action_indices']
+            pending_flipped_x.append(
+                symm_insertion.reflect_transitions(transition, image_keys, x_reflection_state_indices, x_reflection_action_indices)
             )
+            # rotated_transition = rotation_insertion.rotate_transitions(transition, (np.pi), previous_rotated_transition)
+            # previous_rotated_transition = rotated_transition
+            # pending_rotated.append(
+            #     rotated_transition
+            # )
 
             obs = next_obs
             if done or truncated:
                 # Flush the mirrored episode as a contiguous trajectory.
-                # for flipped_transition in pending_flipped_x:
-                #     data_store.insert(flipped_transition)
-                # pending_flipped_x.clear()
-                for rotated_transition in pending_rotated:
-                    data_store.insert(rotated_transition)
-                pending_rotated.clear()
-                previous_rotated_transition=0
+                for flipped_transition in pending_flipped_x:
+                    data_store.insert(flipped_transition)
+                pending_flipped_x.clear()
+                # for rotated_transition in pending_rotated:
+                #     data_store.insert(rotated_transition)
+                # pending_rotated.clear()
+                # previous_rotated_transition=0
                 # for flipped_transition in pending_flipped_y:
                 #     data_store.insert(flipped_transition)
                 # pending_flipped_y.clear()
@@ -428,6 +431,7 @@ def main(_):
         env = SpacemouseIntervention(env)
     env = RelativeFrame(env)
     env = Quat2EulerWrapper(env)
+    env.modification_indices = get_modification_indices.define_space_indices(env)
     env = SERLObsWrapper(env)
     env = ChunkingWrapper(env, obs_horizon=1, act_exec_horizon=None)
     env = RecordEpisodeStatistics(env)

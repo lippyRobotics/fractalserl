@@ -20,6 +20,7 @@ from franka_env.envs.wrappers import (
 from serl_launcher.wrappers.serl_obs_wrappers import SERLObsWrapper
 
 from serl_launcher.wrappers.chunking import ChunkingWrapper
+import get_modification_indices
 
 
 if __name__ == "__main__":
@@ -28,6 +29,7 @@ if __name__ == "__main__":
     env = SpacemouseIntervention(env)
     env = RelativeFrame(env)
     env = Quat2EulerWrapper(env)
+    modification_indices = get_modification_indices.define_space_indices(env)
     env = SERLObsWrapper(env)
     env = ChunkingWrapper(env, obs_horizon=1, act_exec_horizon=None)
 
@@ -39,6 +41,8 @@ if __name__ == "__main__":
     invert_state_indices_y = np.array([1, 4, 8, 9, 11, 12, 13, 17, 18], dtype=np.int32)
     invert_action_indices_x = np.array([1, 3, 5], dtype=np.int32)
     invert_action_indices_y = np.array([0, 4, 5], dtype=np.int32)
+    x_reflection_state_indices = modification_indices['x_reflection_state_indices']
+    x_reflection_action_indices = modification_indices['x_reflection_action_indices']
 
     batch = []
     transitions = []
@@ -91,12 +95,12 @@ if __name__ == "__main__":
                 transitions += batch
                 # MIRROR OR ROTATE TRANSITIONS
                 # =================================
-                # transitions.extend(
-                #     symm_insertion.reflect_transitions(batch, image_keys, invert_state_indices_x, invert_action_indices_x)
-                # )
                 transitions.extend(
-                    rotation_insertion.rotate_transitions(batch, (np.pi), 0)
+                    symm_insertion.reflect_transitions(batch, image_keys, x_reflection_state_indices, x_reflection_action_indices)
                 )
+                # transitions.extend(
+                #     rotation_insertion.rotate_transitions(batch, (np.pi), 0)
+                # )
 
                 success_count += 1
             total_count += 1
