@@ -215,6 +215,10 @@ def actor(agent: DrQAgent, data_store, env, sampling_rng, image_keys, y_obs_idx)
             if "intervene_action" in info:
                 actions = info.pop("intervene_action")
 
+            # Scale actions by 1/sqrt(2)
+            actions = np.clip(actions, -1.0, 1.0)
+            actions = actions/np.sqrt(2)
+
             reward = np.asarray(reward, dtype=np.float32)
             info = np.asarray(info)
             running_return += reward
